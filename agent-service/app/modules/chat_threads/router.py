@@ -56,6 +56,18 @@ async def rename_chat_thread(
     return await service.rename(user_id, thread_id, request.title)
 
 
+# 删除会话（连带清理该会话在 checkpointer 里的全部快照）
+@router.delete(path="/{thread_id}", status_code=204)
+async def delete_chat_thread(
+    thread_id: UUID,
+    user_id: Annotated[int, Header(alias="x-user-id")],
+    service: ChatThreadService = Depends(get_service),
+) -> None:
+    # 越权与「会话不存在」统一抛 ChatThreadNotFound → 全局处理器返回 400；
+    # 成功时不返回响应体，只给 204（前端 api.ts 的 deleteChatThread 按 204 处理）
+    await service.remove(user_id, thread_id)
+
+
 # 查询会话历史
 @router.get(path="/{thread_id}/messages", response_model=ChatHistoryResponse)
 async def get_chat_history(

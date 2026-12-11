@@ -50,7 +50,7 @@ async function authorizedBusinessRequest<T>(
   });
   if (!response.ok) {
     const error = await response.json().catch(() => null);
-    throw new ApiError(error?.message ?? '璇锋眰澶辫触锛岃绋嶅悗閲嶈瘯', response.status);
+    throw new ApiError(error?.message ?? '请求失败，请稍后重试', response.status);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -81,7 +81,15 @@ async function agentRequest<T>(
   return response.json() as Promise<T>;
 }
 
-export function listProducts(
+/** 后端分页接口的统一响应形状，对应 Python 侧的 PageResult[T]。 */
+interface PageResult<T> {
+  items: T[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+export async function listProducts(
   category: InsuranceCategory | 'all',
   signal?: AbortSignal,
 ): Promise<Product[]> {
@@ -89,8 +97,12 @@ export function listProducts(
   if (category !== 'all') {
     params.set('category', category);
   }
-  const query = params.toString();
-  return request<Product[]>(`/products${query ? `?${query}` : ''}`, { signal });
+  // 首页要展示该分类下的全部产品，显式放大 page_size（后端默认只有 20）
+  params.set('page_size', '100');
+  const page = await request<PageResult<Product>>(`/products?${params.toString()}`, { signal });
+  // 后端返回 { items, page, page_size, total }，而调用方（HomePage）期望纯数组，
+  // 所以在这一层解包，页面代码不必关心分页结构。
+  return page.items;
 }
 
 export function markPlanItemInsured(
@@ -164,7 +176,7 @@ export async function streamChat(
   });
   if (!response.ok || !response.body) {
     const error = await response.json().catch(() => null);
-    throw new ApiError(error?.detail ?? error?.message ?? '消息发送失败，请稍后重试', response.status);
+    throw new ApiError(error?.message ?? '请求失败，请稍后重试', response.status);
   }
 
   const reader = response.body.getReader();
