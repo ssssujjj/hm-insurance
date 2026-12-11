@@ -1,9 +1,7 @@
 """保险产品模块的业务逻辑层，负责编排 repository。"""
 
 from decimal import Decimal
-
 from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.modules.product.models import Product
 from app.modules.product.repository import ProductRepository
 

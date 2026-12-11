@@ -16,11 +16,8 @@ router = APIRouter(prefix="/api/v1/products", tags=["产品管理的相关接口
 # 1. 抽取公共函数，来生成 service
 def get_service(session: AsyncSession = Depends(get_session)):
     return ProductService(session)
-
-
 # 2. 需要什么，就让 FastAPI 注入什么，把这个依赖的东西作为参数
 # 3. 在参数列表中，指定这个依赖的内容的来源：Depends(来源函数名)
-
 
 @router.get(path="", response_model=PageResult[ProductResponse])
 async def query_product_page(
