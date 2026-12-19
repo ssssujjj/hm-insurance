@@ -42,16 +42,44 @@ async def query_candidate_products(
 
 @tool
 async def query_product_clause(
-        query: str,
-        k: int,
-        product_id: int,
+    query: str,
+    k: int = 3,
+    product_id: int | None = None,
+    product_name: str | None = None,
 ) -> str:
     """查询指定保险产品的条款内容。
+
     Args:
         query: 需要从保险条款中查询的问题。
-        k:返回的文档的数量
-        product_id: 保险产品ID。
+        k: 返回的文档数量，默认 3。
+        product_id: 保险产品ID；已知ID时优先传。
+        product_name: 保险产品名称；不知道ID时直接传产品名称。
     """
+    # 1. 没给 product_id 时，按产品名称解析出 ID
+    if product_id is None:
+        if not product_name:
+            return "请提供产品名称或产品ID，才能查询对应的保险条款。"
+        async with AsyncSessionFactory() as session:
+            service = ProductService(session)
+            products, _ = await service.query_product_page(
+                category=None,
+                product_name=product_name,
+                page=1,
+                page_size=5,
+            )
+        # 精确同名优先；只有一个模糊匹配也直接用
+        exact = [p for p in products if p.name == product_name]
+        if exact:
+            product_id = exact[0].id
+        elif len(products) == 1:
+            product_id = products[0].id
+        elif not products:
+            return f"没有找到名称包含「{product_name}」的保险产品，请确认产品名称。"
+        else:
+            options = "\n".join(f"- id={p.id}：{p.name}" for p in products)
+            return f"找到多个匹配产品，请确认具体是哪一个：\n{options}"
+
+    # 2. 用 product_id 检索条款
     from app.rag import retriever
     chunks = await retriever.retrieve(query, k, product_id)
     if not chunks:
