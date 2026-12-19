@@ -41,47 +41,28 @@ async def query_candidate_products(
 
 
 @tool
-async def query_product_clause(
-    query: str,
-    k: int = 3,
-    product_id: int | None = None,
-    product_name: str | None = None,
-) -> str:
+async def query_product_clause(query: str, product_name: str, k: int = 3) -> str:
     """查询指定保险产品的条款内容。
 
     Args:
         query: 需要从保险条款中查询的问题。
+        product_name: 保险产品名称。
         k: 返回的文档数量，默认 3。
-        product_id: 保险产品ID；已知ID时优先传。
-        product_name: 保险产品名称；不知道ID时直接传产品名称。
     """
-    # 1. 没给 product_id 时，按产品名称解析出 ID
-    if product_id is None:
-        if not product_name:
-            return "请提供产品名称或产品ID，才能查询对应的保险条款。"
-        async with AsyncSessionFactory() as session:
-            service = ProductService(session)
-            products, _ = await service.query_product_page(
-                category=None,
-                product_name=product_name,
-                page=1,
-                page_size=5,
-            )
-        # 精确同名优先；只有一个模糊匹配也直接用
-        exact = [p for p in products if p.name == product_name]
-        if exact:
-            product_id = exact[0].id
-        elif len(products) == 1:
-            product_id = products[0].id
-        elif not products:
-            return f"没有找到名称包含「{product_name}」的保险产品，请确认产品名称。"
-        else:
-            options = "\n".join(f"- id={p.id}：{p.name}" for p in products)
-            return f"找到多个匹配产品，请确认具体是哪一个：\n{options}"
+    # 1. 按名称查产品，最多取 5 条用于判断是否有重名
+    async with AsyncSessionFactory() as session:
+        products, _ = await ProductService(session).query_product_page(
+            None, product_name, 1, 5
+        )
+    if not products:
+        return "没有找到对应的保险产品，请确认产品名称。"
+    if len(products) > 1:
+        names = "、".join(f"{p.name}(ID={p.id})" for p in products)
+        return f"找到多个匹配产品：{names}，请说明具体是哪一个。"
 
-    # 2. 用 product_id 检索条款
+    # 2. 用解析出的产品 ID 检索条款
     from app.rag import retriever
-    chunks = await retriever.retrieve(query, k, product_id)
+    chunks = await retriever.retrieve(query, k, products[0].id)
     if not chunks:
         return "没有查询到相关保险条款。"
     return "\n\n".join(
