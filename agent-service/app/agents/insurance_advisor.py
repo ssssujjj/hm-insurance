@@ -16,7 +16,7 @@ from langchain.chat_models import init_chat_model
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
-from app.agents.tools import query_candidate_products
+from app.agents.tools import query_candidate_products,query_product_clause
 from app.core.config import settings
 from app.core.logging import get_logger
 
@@ -26,6 +26,10 @@ SYSTEM_PROMPT = """
 你是“安心保”的智能保险顾问。
 你需要使用专业、准确、容易理解的语言回答用户的保险问题。
 当信息不足时，应先向用户追问，不要编造保险产品或保障内容。
+- 给用户推荐保险方案时，必须先查询候选产品，根据用户画像，推荐合适的保险组合，再调用工具保存方案。
+- 回答保险产品的条款问题时，必须先调用query_product_clause查询对应产品的保险条款，再根据检索结果回答。
+- 你的回答必须是基于检索到的保险条款，不要编造保险条款中没有的信息。如果没有相关条款，如实告知用户。
+- 回答要简短、精确，不要长篇大论。
 """
 
 # 模块级单例：init 时写入，get 时读取；进程内只保存一份
@@ -35,7 +39,6 @@ _insurance_agent: CompiledStateGraph | None = None
 # agent在整个系统中，只初始化一次，
 async def init_insurance_agent(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
     """初始化保险顾问 Agent，返回绑定好 model / tools / checkpointer 的图。
-
     checkpointer 由调用方（lifespan）传入，通常来自 app.infra.checkpointer.init_checkpointer()。
     """
     # 幂等：重复进入 lifespan（测试里常见）直接复用，避免重复构造
@@ -43,22 +46,19 @@ async def init_insurance_agent(checkpointer: BaseCheckpointSaver) -> CompiledSta
     if _insurance_agent is not None:
         logger.debug("保险顾问 Agent 已初始化，跳过重复构造")
         return _insurance_agent
-
     # 1. 初始化模型
     model = init_chat_model(
         model=settings.llm.chat_model,
         api_key=settings.llm.api_key,
         extra_body={"thinking": {"type": "disabled"}}
     )
-
     # 2. 创建Agent，绑定model，tools，Checkpointer
     agent = create_agent(
         model=model,
-        tools=[query_candidate_products],
+        tools=[query_candidate_products,query_product_clause],
         checkpointer=checkpointer,
         system_prompt=SYSTEM_PROMPT
     )
-
     _insurance_agent = agent
     logger.info("保险顾问Agent初始化完毕~✅")
     return agent

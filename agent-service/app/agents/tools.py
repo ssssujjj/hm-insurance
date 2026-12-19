@@ -38,3 +38,26 @@ async def query_candidate_products(
         )
         # 3.返回给AI，最好把Product处理成json返回
         return jsonable_encoder(products)
+
+
+@tool
+async def query_product_clause(
+        query: str,
+        k: int,
+        product_id: int,
+) -> str:
+    """查询指定保险产品的条款内容。
+    Args:
+        query: 需要从保险条款中查询的问题。
+        k:返回的文档的数量
+        product_id: 保险产品ID。
+    """
+    from app.rag import retriever
+    chunks = await retriever.retrieve(query, k, product_id)
+    if not chunks:
+        return "没有查询到相关保险条款。"
+    return "\n\n".join(
+        f"章节：{' > '.join(chunk.section_path)}\n"
+        f"内容：{chunk.content}"
+        for chunk in chunks
+    )
