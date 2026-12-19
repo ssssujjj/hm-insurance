@@ -5,19 +5,13 @@ SSE 编码交给 FastAPI 原生能力：`response_class=EventSourceResponse` 标
 线格式（多行自动拆行、空闲自动发 `: ping` 心跳）。事件在 service 里组装，路由不做二次包装。
 """
 from typing import Annotated
-
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi.sse import EventSourceResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.infra.database import get_session
-
 from .schemas import ChatRequest
 from .service import ChatService
-
 router = APIRouter(prefix="/api/v1/chat", tags=["与AI对话接口"])
-
-
 def get_chat_service(
     request: Request,
     session: AsyncSession = Depends(get_session),

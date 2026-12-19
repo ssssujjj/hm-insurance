@@ -36,11 +36,9 @@ class ChatService:
 
     async def chat_stream(self, user_id: int, request: ChatRequest) -> AsyncIterator[ServerSentEvent]:
         """实现 Agent 流式对话的函数，逐段产出 SSE 事件。
-
         注意仍然是异步生成器（内部 yield），调用方要用 `async for` 消费；
         直接 await 只能拿到生成器对象本身，不会有任何内容产出。
         """
-
         # 1. 校验，判断当前 thread_id 是否属于当前用户
         chat_thread = await self.repository.required_owner(user_id, request.thread_id)
         if not chat_thread:

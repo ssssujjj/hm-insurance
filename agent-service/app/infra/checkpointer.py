@@ -1,5 +1,4 @@
 """LangGraph Checkpointer 基础设施：持久化会话记忆的连接池、初始化与关闭入口。
-
 与 database.py 的分工：
     database.py —— 业务数据的读写（SQLAlchemy 异步引擎，驱动 asyncpg）
     本模块       —— LangGraph 的会话 state 存储（psycopg 连接池，驱动 psycopg3）
@@ -14,23 +13,18 @@
    asyncio.Runner(loop_factory=asyncio.SelectorEventLoop)，否则会被 _assert_selector_loop 拦下。
 """
 from __future__ import annotations
-
 import asyncio
 import sys
-
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
-
 from app.core.config import settings
 from app.core.logging import get_logger
-
 logger = get_logger(__name__)
 
 
 def _assert_selector_loop() -> None:
     """Windows 上校验事件循环类型：psycopg 异步依赖 add_reader，Proactor 不支持。
-
     放在这里而不是放到单独的模块，是为了让「检查 + 修复提示」和它保护的对象待在一起；
     正常启动路径（见 app/main.py 的 loop 参数）不会触发这个分支。
     """
