@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
-      host: '127.0.0.1',
+      host: env.VITE_DEV_HOST || '127.0.0.1',
       port: 5173,
       proxy: {
         '/api': {
