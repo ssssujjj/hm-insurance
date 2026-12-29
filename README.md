@@ -1,5 +1,7 @@
 # hm-insurance — 保险智能导购系统
 
+VMware 虚拟机开发与前后端独立启动方式见 [虚拟机开发说明](docs/vm-development.md)。
+
 面向保险电商场景的全栈项目：前端提供产品浏览与投保流程，后端以 **FastAPI + LangGraph Agent**
 实现「会查产品、会算保费、能记住上下文」的智能顾问，对话以 SSE 流式返回。
 
