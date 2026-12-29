@@ -4,15 +4,11 @@
 这样同一个能力既能被 HTTP 路由复用，也能被 Agent 复用，两边行为不会分叉。
 """
 from decimal import Decimal
-
 from langchain.tools import tool
 from fastapi.encoders import jsonable_encoder
-
 from app.infra.database import AsyncSessionFactory
 from app.modules.product.models import Product
 from app.modules.product.service import ProductService
-
-
 @tool
 async def query_candidate_products(
     categories: list[str],
@@ -21,7 +17,6 @@ async def query_candidate_products(
 ):
     """
     根据险种和保费条件查询可用于推荐的候选保险产品。当用户咨询具体保险产品或需要保险产品推荐时使用。
-
     Args:
         categories: 产品分类列表，可选值为 medical、critical_illness、life、accident。
         premium_min: 最低保费上限，可选参数，只返回最低保费小于该值的产品。
@@ -39,14 +34,13 @@ async def query_candidate_products(
         # 3.返回给AI，最好把Product处理成json返回
         return jsonable_encoder(products)
 
-
 @tool
 async def query_product_clause(query: str, product_name: str, k: int = 3) -> str:
-    """查询指定保险产品的条款内容。
-
+    """根据产品名称查询指定保险产品的条款内容。
+    只传产品名称即可，工具内部会按名称自动解析产品；不需要也不接受 product_id。
     Args:
         query: 需要从保险条款中查询的问题。
-        product_name: 保险产品名称。
+        product_name: 保险产品名称，如“达尔文宝贝计划12号”。
         k: 返回的文档数量，默认 3。
     """
     # 1. 按名称查产品，最多取 5 条用于判断是否有重名

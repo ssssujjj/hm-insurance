@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
 from app.core.exceptions import ApplicationError
+from app.agents.orchestrator import init_insurance_orchestrator
 
 
 # 日志配置
@@ -71,7 +72,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 延迟导入：避免模块加载阶段就建立数据库连接（测试、脚本导入时不受影响）
     from app.infra.database import check_database, close_database
     from app.infra.checkpointer import init_checkpointer, close_checkpointer
-    from app.agents.insurance_advisor import init_insurance_agent
     from app.rag import close_rag
     try:
         # 1. 业务库连通性检查（asyncpg 引擎）,初始化数据库连接池
@@ -79,7 +79,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # 2. 会话记忆存储初始化（psycopg 连接池 + checkpoints 四张表，幂等）,初始化checkpointer
         checkpointer = await init_checkpointer()
         #3.初始化agent,并将其保存在Fastapi的全局state中,一切进入Fastapi的请求都可以通过app.state.agent获取到
-        app.state.agent = await init_insurance_agent(checkpointer)
+        app.state.agent = await init_insurance_orchestrator(checkpointer)
         yield
     finally:
         logger.info("应用关闭中...")
@@ -150,8 +150,6 @@ async def custom_redoc() -> HTMLResponse:
 async def index() -> RedirectResponse:
     """根路径直接跳到接口文档，省去手输 /docs。"""
     return RedirectResponse(url="/docs")
-
-
 if __name__ == "__main__":
     # 服务实际监听 0.0.0.0（所有网卡），但浏览器只能访问具体 IP，
     # 所以这里单独打印一个可直接点击的本机地址。

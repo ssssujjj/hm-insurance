@@ -9,7 +9,7 @@ class ChatThreadRepository:
     async def add(self, chat_thread: ChatThread):
         self.session.add(chat_thread)
     #根据用户id查询会话
-    async def list_by_user_id(self, user_id: int):
+    async def list_by_user_id(self, user_id: int) -> list[ChatThread]:
         # 1.根据user_id查询会话
         threads = await self.session.scalars(
             # SELECT * FROM chat_threads WHERE user_id = 1
