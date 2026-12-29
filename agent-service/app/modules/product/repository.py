@@ -7,6 +7,7 @@ class ProductRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
+    #根据分类查询产品
     async def query_by_category(self, category: str | None) -> list[Product]:
         # 1. 动态条件：产品必须是上架状态
         conditions = [Product.status == "active"]
@@ -14,11 +15,10 @@ class ProductRepository:
         if category:
             conditions.append(Product.category == category)
         # 2. 查询
-        result = await self.session.execute(
-            select(Product).where(*conditions).order_by(Product.id.asc())
-        )
+        result = await self.session.execute(select(Product).where(*conditions).order_by(Product.id.asc()))
         return list(result.scalars().all())
 
+    #分页查询产品
     async def query_page(
         self,
         category: str | None,
@@ -27,7 +27,6 @@ class ProductRepository:
         page_size: int,
     ) -> tuple[list[Product], int]:
         """分页查询产品。
-
         :return: ``(当前页数据, 满足条件的总条数)``
         """
         # 1. 动态条件：上架中 + 可选分类 + 可选名称模糊匹配
@@ -36,12 +35,10 @@ class ProductRepository:
             conditions.append(Product.category == category)
         if product_name:
             conditions.append(Product.name.ilike(f"%{product_name}%"))
-
         # 2. 先查总数（用于前端算总页数），与列表使用同一组条件
         total = await self.session.scalar(
             select(func.count()).select_from(Product).where(*conditions)
         )
-
         # 3. 再查当前页数据；offset 做下界保护，避免 page<=0 时生成负偏移
         offset = max(0, (page - 1) * page_size)
         result = await self.session.execute(
@@ -62,7 +59,6 @@ class ProductRepository:
     ) -> list[Product]:
         # 每个险种查 limit_per_category 条，所以先定义 list，收集结果
         candidate_products: list[Product] = []
-
         # 利用dict去重，并保留调用方传入的险种顺序，然后遍历逐个查询
         # WHERE category = 'life' AND status = 'active' AND min_premium <= 5000
         #根据用户传入的查询产品的分类,分别遍历这个列表去查,所以得用for循环,比如用户需要查两个分类,一个分类5条,那么一共需要返回给用户10条
